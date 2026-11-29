@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -1913,9 +1912,9 @@ function buildMapaData() {
   // Combinar: histórico + noviembre real (si hay datos con provincia)
   const histClaves = Object.keys(HIST_MES);
   const mapaTotal = {...HIST_TOTAL};
-  if (hayDatos || Object.values(novDatos).some(v=>v>0)) {
-    // Si hay datos reales, el total acumula histórico + nov real
-    for (const [d,v] of Object.entries(novDatos)) mapaTotal[d] = (mapaTotal[d]||0) + v;
+  if (hayDatos || Object.values(dicDatos).some(v=>v>0)) {
+    // Si hay datos reales, el total acumula histórico + dic real
+    for (const [d,v] of Object.entries(dicDatos)) mapaTotal[d] = (mapaTotal[d]||0) + v;
   }
 
   return { total: mapaTotal, porPeriodo: {...HIST_MES, "Nov 2026": novHistDatos, "Dic 2026 ●": dicDatos} };
