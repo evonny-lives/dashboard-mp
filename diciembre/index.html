@@ -744,7 +744,7 @@ async function loadData(){
       DATA.presupuesto = rawPpto.filter(r => (r['Cuenta']||'').trim()).map(r => {
         const nombre = (r['Campaña']||'').trim();
         const vSheet = (r['Vendedor']||'').trim();
-        const vendedor = getVendorFromCampaign(nombre) || ((vSheet && vSheet.toLowerCase()!=='general') ? vSheet : 'Confianza');
+        const vendedor = getVendorFromCampaign(nombre) || vendedorPorNombre(nombre) || ((vSheet && vSheet.toLowerCase()!=='general') ? vSheet : 'Confianza');
         return {
           cuenta:    (r['Cuenta']||'').trim(),
           nombre,
@@ -1099,8 +1099,9 @@ function renderAnuncios(){
   // Filter by vendedor (extract from codigo suffix _vendedor)
   if(selV === 'confianza') rows = rows.filter(r => vendedorDeAnuncio(r.codigo) === 'Confianza');
   else if(selV !== 'todos') rows = rows.filter(r => {
-    const parts = r.codigo.toLowerCase().split('_');
-    return parts[parts.length-1] === selV || parts[parts.length-1].startsWith(selV);
+    const vend = vendedorDeAnuncio(r.codigo);
+    const porFiltro = {felix:'Felix',gab:'Gabriela',dani:'Daniela',lili:'Liliana',roberth:'Roberth',angelica:'Angelica',paolo:'Paolo',oriana:'Oriana',ross:'Ross'};
+    return vend === (porFiltro[selV] || selV);
   });
 
   // Alert badge for prendido sin ventas
@@ -1566,10 +1567,19 @@ const SUFFIX_NAME = {lili:"Liliana",felix:"Felix",roberth:"Roberth",edward:"Edwa
 const ORDER_V = ["Liliana","Roberth","Felix","Gabriela","Daniela","Angelica","Oriana","Ross","Paolo","Confianza"];
 
 // Vendedor de un anuncio según el sufijo del nombre; sin sufijo conocido = Confianza
+// Busca el vendedor en cualquier parte del nombre (de atrás hacia adelante).
+// Acepta "dani", "dani - Copia", "felix2", "Gab 3", etc.
+function vendedorPorNombre(nombre){
+  const tokens = (nombre||'').toLowerCase().split(/[\s_\-–—.()]+/).filter(Boolean);
+  for(let i = tokens.length-1; i >= 0; i--){
+    const t = tokens[i].replace(/\d+$/,'');
+    if(SUFFIX_NAME[t]) return SUFFIX_NAME[t];
+  }
+  return null;
+}
+// Vendedor de un anuncio; si el nombre no trae ninguno = Confianza
 function vendedorDeAnuncio(codigo){
-  const parts = (codigo||'').split('_');
-  const sfx = (parts[parts.length-1]||'').toLowerCase();
-  return SUFFIX_NAME[sfx] || 'Confianza';
+  return vendedorPorNombre(codigo) || 'Confianza';
 }
 
 function fmtS(n,d=0){return "S/ "+(+n||0).toLocaleString("es-PE",{minimumFractionDigits:d,maximumFractionDigits:d});}
@@ -1587,9 +1597,7 @@ function buildVendorSummary(){
   const COLORS_V=Object.assign({Angelica:"#9B59B6",Oriana:"#E67E22",Paolo:"#8B9B3E"},COLORS);
   const gastoV={},msgsV={};
   (DATA.gastoAuto||[]).forEach(g=>{
-    const parts=(g.anuncio||"").split("_");
-    const sfx=(parts[parts.length-1]||"").toLowerCase();
-    const nm=SUFFIX_NAME[sfx];
+    const nm=vendedorPorNombre(g.anuncio);
     if(!nm) return;
     gastoV[nm]=(gastoV[nm]||0)+g.gasto;
     msgsV[nm]=(msgsV[nm]||0)+g.mensajes;
