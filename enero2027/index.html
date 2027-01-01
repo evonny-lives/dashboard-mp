@@ -229,6 +229,7 @@ tr.total-row td{background:var(--navy);color:var(--gold);font-weight:700}
     <button class="tab-btn" onclick="switchTab('resumen',this)">Resumen del mes</button>
     <button class="tab-btn" onclick="switchTab('proyeccion',this)">Proyeccion</button>
     <button class="tab-btn" onclick="switchTab('presupuesto',this)">Presupuesto</button>
+    <button class="tab-btn" onclick="switchTab('activos',this)">📡 Anuncios activos</button>
     <button class="tab-btn" onclick="switchTab('agencia',this)">🎬 Agencia</button>
     <button class="tab-btn" onclick="switchTab('mapa',this)">🗺️ Mapa</button>
   </div>
@@ -380,6 +381,10 @@ tr.total-row td{background:var(--navy);color:var(--gold);font-weight:700}
       </div>
     </div>
     <div id="proyeccion-content"></div>
+  </div>
+
+  <div id="tab-activos" class="tab-pane">
+    <div id="activos-content"><div style="padding:40px;text-align:center;color:#9A9A92">Cargando anuncios activos...</div></div>
   </div>
 
   <div id="tab-presupuesto" class="tab-pane">
@@ -607,14 +612,15 @@ tr.total-row td{background:var(--navy);color:var(--gold);font-weight:700}
 
 <script>
 // ── CONFIG ────────────────────────────────────────────────────
-const SHEET_ID = '1IbcnI6vgOhhrWF1UGXJ5XoINBbfo0UX2L4mMjad7IFc';
+const SHEET_ID = 'PEGA_AQUI_EL_ID_DEL_SHEET_ENE27';
 const SHEET_NAMES = {
   ventas:    'Ventas (Registro)',
   vendedor:  'Resumen por Vendedor',
   anuncio:   'Resumen por Anuncio',
   anuncios:  'Anuncios',
   gasto:     'Gasto Auto',
-  presupuesto: 'Presupuesto Auto'
+  presupuesto: 'Presupuesto Auto',
+  activos:   'Anuncios Activos'
 };
 const CUENTAS_META = ['CP01', 'Tovar-Enrique', 'CP02-MP', 'Oriana-Rojas', 'MP03', 'MP04'];
 const COLORS = {
@@ -722,6 +728,23 @@ async function loadData(){
 
     // Índice de gasto por nombre de anuncio (normalizado)
     const gastoMap = {};
+
+    // ── Anuncios activos (prendidos en Meta) ──
+    try {
+      const rawAct = await fetchCSV(SHEET_NAMES.activos);
+      DATA.activos = rawAct.filter(r => (r['Cuenta']||'').trim() && (r['Nombre Anuncio']||'').trim()).map(r => {
+        const anuncio = (r['Nombre Anuncio']||'').trim();
+        const vSheet = (r['Vendedor']||'').trim();
+        return {
+          cuenta: (r['Cuenta']||'').trim(),
+          anuncio,
+          conjunto: (r['Conjunto de Anuncios']||'').trim(),
+          campana: (r['Campaña']||'').trim(),
+          vendedor: vendedorPorNombre(anuncio) || ((vSheet && vSheet.toLowerCase()!=='general') ? vSheet : 'Confianza')
+        };
+      });
+      DATA.activosOk = true;
+    } catch(e) { DATA.activos = []; DATA.activosOk = false; }
 
     // ── Presupuesto por campaña ──
     try {
@@ -877,6 +900,7 @@ function switchTab(id, btn){
   if(id==='resumen'){renderResumen();}
   if(id==='agencia') renderAgencia();
   if(id==='presupuesto'){renderPresupuesto();}
+  if(id==='activos'){renderActivos();}
   if(id==='proyeccion'){renderProyeccion();}
 }
 
@@ -1731,6 +1755,41 @@ function objetivoPill(c){
   if(o.indexOf('SALES')!==-1 || o.indexOf('CONVERSIONS')!==-1) return pill('VENTAS','#FFF3D6','#8A5A00');
   if(o.indexOf('LEADS')!==-1) return pill('LEADS','#E6EEFB','#2E4480');
   return '';
+}
+
+function productoDeAnuncio(n){
+  const s=(n||'').toLowerCase();
+  const R=[['mochila','Motoguadaña 541 mochila'],['fumihusq','Fumigadora Husqvarna'],['fumihonda','Fumigadora Honda'],['fumiestacionaria','Fumigadora estacionaria'],['fumi','Fumigadora'],['ms660','Motosierra MS660'],['395','Motosierra 395XP'],['372','Motosierra 372XP'],['288','Motosierra 288XP'],['motosierra','Motosierra'],['541','Motoguadaña 541'],['143','Motoguadaña 143'],['fs280','Motoguadaña FS 280'],['10en1','Motoguadaña 10 en 1'],['desbro','Motoguadaña'],['motobomba','Motobomba'],['motocultor','Motocultor'],['ahoyadora','Ahoyadora'],['gx35','Motoguadaña GX35'],['combo','Combos']];
+  for(const [k,v] of R){ if(s.includes(k)) return v; }
+  return 'Otros';
+}
+function renderActivos(){
+  const wrap=document.getElementById('activos-content');
+  if(!wrap) return;
+  const A=DATA.activos||[];
+  if(!A.length){
+    wrap.innerHTML='<div style="padding:40px;text-align:center;color:#9A9A92">'+(DATA.activosOk===false?'No se pudo leer la pestaña "Anuncios Activos". Corre la sincronización del script y revisa que el Sheet sea público.':'Sin anuncios activos registrados todavía. Corre la sincronización del script para llenarla.')+'</div>';
+    return;
+  }
+  const mob=window.innerWidth<=768;
+  const card=(t,v,sub,dark)=>'<div style="background:'+(dark?'#1A2A4A;border:1px solid #2E4480':'#fff;border:1px solid #EAEAE6')+';border-radius:10px;padding:14px 16px;box-shadow:0 2px 8px rgba(0,0,0,.07)"><div style="font-size:10px;font-weight:600;color:'+(dark?'rgba(255,255,255,.5)':'#9A9A92')+';text-transform:uppercase;margin-bottom:6px">'+t+'</div><div style="font-size:26px;font-weight:800;color:'+(dark?'#F5A800':'#1A2A4A')+'">'+v+'</div>'+(sub?'<div style="font-size:11px;color:'+(dark?'rgba(255,255,255,.55)':'#9A9A92')+';margin-top:2px">'+sub+'</div>':'')+'</div>';
+  const cnt=(key)=>{const m={};A.forEach(a=>{const k=key(a)||'—';m[k]=(m[k]||0)+1;});return Object.entries(m).sort((a,b)=>b[1]-a[1]);};
+  const porCuenta=cnt(a=>a.cuenta), porVend=cnt(a=>a.vendedor), porProd=cnt(a=>productoDeAnuncio(a.anuncio));
+  const camps=new Set(A.map(a=>a.cuenta+'|'+a.campana)).size, conj=new Set(A.map(a=>a.cuenta+'|'+a.conjunto)).size;
+  const vid=A.filter(a=>/^(vid|video)/i.test(a.anuncio)).length, img=A.filter(a=>/^(img|imagen)/i.test(a.anuncio)).length;
+  const tbl=(cols,rows)=>'<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr>'+cols.map(c=>'<th style="text-align:left;padding:8px 10px;font-size:11px;color:#6B6B64;text-transform:uppercase;border-bottom:2px solid #EAEAE6">'+c+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(c=>'<td style="padding:8px 10px;border-bottom:1px solid #F0F0EC">'+c+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+  const box=(t,inner)=>'<div style="background:#fff;border:1px solid #EAEAE6;border-radius:10px;padding:14px 16px;box-shadow:0 2px 8px rgba(0,0,0,.07);margin-bottom:12px"><div style="font-size:12px;font-weight:700;color:#1A2A4A;text-transform:uppercase;margin-bottom:10px">'+t+'</div>'+inner+'</div>';
+  const tot=A.length, pct=n=>(n/tot*100).toFixed(0)+'%';
+  let h='<div style="display:grid;grid-template-columns:'+(mob?'1fr 1fr':'repeat(4,1fr)')+';gap:10px;margin-bottom:16px">';
+  h+=card('Anuncios prendidos',fmtN(tot),'en total, todas las cuentas',true)+card('Cuentas publicitarias',porCuenta.length,'con anuncios activos')+card('Campañas activas',fmtN(camps),fmtN(conj)+' conjuntos')+card('Video / Imagen',vid+' / '+img,'según el nombre del anuncio');
+  h+='</div>';
+  h+=box('Anuncios prendidos por cuenta publicitaria',tbl(['Cuenta','Anuncios activos','% del total'],porCuenta.map(([n,c])=>['<b>'+n+'</b>',fmtN(c),pct(c)])));
+  h+=box('Por vendedor',tbl(['Vendedor','Anuncios activos','% del total'],porVend.map(([n,c])=>['<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:'+(COLORS[n]||'#9A9A92')+';margin-right:6px"></span>'+n,fmtN(c),pct(c)])));
+  h+=box('Por producto',tbl(['Producto','Anuncios activos','% del total'],porProd.map(([n,c])=>[n,fmtN(c),pct(c)])));
+  const vendsPorCuenta={};A.forEach(a=>{(vendsPorCuenta[a.cuenta]=vendsPorCuenta[a.cuenta]||{})[a.vendedor]=((vendsPorCuenta[a.cuenta]||{})[a.vendedor]||0)+1;});
+  h+=box('Cuenta × vendedor',tbl(['Cuenta','Detalle'],Object.entries(vendsPorCuenta).map(([c,o])=>['<b>'+c+'</b>',Object.entries(o).sort((a,b)=>b[1]-a[1]).map(([v,n])=>v+' '+n).join(' · ')])));
+  h+='<div style="font-size:11px;color:#9A9A92;text-align:right">Se actualiza cada vez que corre la sincronización con Meta. Cuenta anuncios con estado activo (el anuncio, su conjunto y su campaña prendidos).</div>';
+  wrap.innerHTML=h;
 }
 
 function renderPresupuesto(){
